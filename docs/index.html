@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هتشتغل ولا لأ؟ — CanItRun</title>
+<meta name="description" content="أداة ذكية بتفحص جهازك وتقولك اللعبة هتشتغل ولا لأ، بالفريمات المتوقعة وأفضل إعدادات. باللهجة المصرية.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --bg: #0a0c10;
+        --card: rgba(255, 255, 255, 0.03);
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --primary: #58a6ff;
+        --green: #238636;
+        --green-hover: #2ea043;
+        --purple: #8957e5;
+        --discord: #5865f2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        background-color: var(--bg);
+        color: var(--text);
+        font-family: 'Cairo', sans-serif;
+        line-height: 1.7;
+        overflow-x: hidden;
+        background-image: radial-gradient(circle at 15% 50%, rgba(88, 166, 255, 0.08), transparent 25%),
+                          radial-gradient(circle at 85% 30%, rgba(137, 87, 229, 0.08), transparent 25%);
+    }
+    a { color: inherit; text-decoration: none; }
+    
+    /* Navbar */
+    nav {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 20px 5%; position: sticky; top: 0; z-index: 100;
+        background: rgba(10, 12, 16, 0.7); backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+    }
+    nav .logo { font-size: 22px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    nav .logo span { color: var(--primary); }
+
+    /* Hero Section */
+    .hero {
+        text-align: center; padding: 100px 20px 60px;
+        display: flex; flex-direction: column; align-items: center;
+    }
+    .hero h1 { font-size: clamp(40px, 6vw, 70px); font-weight: 900; line-height: 1.2; margin-bottom: 20px; }
+    .hero h1 span { background: linear-gradient(90deg, #58a6ff, #8957e5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { font-size: 20px; color: var(--muted); max-width: 700px; margin-bottom: 40px; }
+    
+    .btn-group { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 16px 36px; border-radius: 12px; font-size: 18px; font-weight: 800;
+        transition: all 0.3s ease; cursor: pointer; border: none; font-family: inherit;
+    }
+    .btn-primary {
+        background-color: var(--green); color: white;
+        box-shadow: 0 0 20px rgba(35, 134, 54, 0.4);
+    }
+    .btn-primary:hover { background-color: var(--green-hover); transform: translateY(-3px); box-shadow: 0 0 30px rgba(35, 134, 54, 0.6); }
+    .btn-discord { background-color: transparent; border: 2px solid var(--discord); color: #fff; }
+    .btn-discord:hover { background-color: var(--discord); transform: translateY(-3px); }
+
+    /* Container & Grids */
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+    .section-title { text-align: center; font-size: 36px; font-weight: 800; margin: 80px 0 40px; }
+    
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+
+    /* Glassmorphism Cards */
+    .card {
+        background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+        padding: 30px; backdrop-filter: blur(10px); transition: all 0.3s ease;
+        position: relative; overflow: hidden;
+    }
+    .card:hover { transform: translateY(-5px); border-color: rgba(88, 166, 255, 0.4); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    .card-icon { font-size: 32px; margin-bottom: 16px; display: inline-block; background: #1f232c; padding: 12px; border-radius: 14px; }
+    .card h3 { font-size: 20px; margin-bottom: 12px; font-weight: 800; }
+    .card p { color: var(--muted); font-size: 15px; }
+
+    /* Status Badges */
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .status-chip {
+        display: flex; align-items: center; gap: 12px; padding: 16px 20px;
+        background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+        border-right: 4px solid var(--color); transition: 0.3s;
+    }
+    .status-chip:hover { transform: scale(1.02); }
+    .status-chip .emoji { font-size: 24px; }
+    .status-chip .info b { display: block; font-size: 16px; }
+    .status-chip .info span { font-size: 13px; color: var(--muted); }
+
+    /* FAQ */
+    details {
+        background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+        padding: 20px; margin-bottom: 16px; cursor: pointer; transition: 0.3s;
+    }
+    details:hover { border-color: rgba(255,255,255,0.2); }
+    summary { font-weight: 800; font-size: 18px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    summary::after { content: '+'; font-size: 24px; color: var(--primary); transition: 0.3s; }
+    details[open] summary::after { content: '-'; transform: rotate(180deg); }
+    details p { color: var(--muted); margin-top: 16px; font-size: 15px; border-top: 1px solid var(--border); padding-top: 16px; }
+
+    /* Footer */
+    footer { text-align: center; padding: 60px 20px 40px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 80px; }
+    
+    /* Animations */
+    @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+    .floating { animation: float 6s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo">🎮 <span>CanItRun</span> | هتشتغل ولا لأ؟</div>
+        <a href="https://discord.gg/G2mC7qGNpk" class="btn btn-discord" style="padding: 8px 20px; font-size: 14px;">سيرفر الديسكورد 💬</a>
+    </nav>
+
+    <header class="hero">
+        <div class="floating" style="font-size: 60px; margin-bottom: 20px;">💻</div>
+        <h1>جهازك يشغّل اللعبة دي <span>ولا لأ؟</span></h1>
+        <p>أداة ذكية بتفحص مواصفات جهازك تلقائياً، وتقولك بصراحة اللعبة هتشتغل ولا لأ، بالفريمات المتوقعة وأفضل إعدادات. باللهجة المصرية وبدون وجع دماغ.</p>
+        
+        <div class="btn-group">
+            <a id="dl" class="btn btn-primary" href="#">⬇️ حمل البرنامج الآن (Windows)</a>
+            <a class="btn btn-discord" href="https://discord.gg/G2mC7qGNpk" target="_blank">اسأل في الديسكورد</a>
+        </div>
+        <div style="margin-top: 20px; font-size: 14px; color: var(--muted);" id="meta">مجاني • مفتوح المصدر • Windows 10 / 11</div>
+    </header>
+
+    <main class="container">
+        
+        <h2 class="section-title">ليه تستخدم CanItRun؟</h2>
+        <div class="grid">
+            <div class="card">
+                <div class="card-icon">🔍</div>
+                <h3>فحص تلقائي وسريع</h3>
+                <p>بيفحص الموديل، المعالج، الرامات، كارت الشاشة ونوع الهارد أول ما يفتح، عشان توفر وقتك.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🌐</div>
+                <h3>بحث أونلاين ذكي</h3>
+                <p>مش بس الألعاب المشهورة؛ بيدوّر في Steam وPCGamingWiki (Epic وGOG وغيرهم)، ولو ملقاش تقدر تلصق المتطلبات بإيدك وهو يحلّلها.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🎯</div>
+                <h3>فريمات وإعدادات دقيقة</h3>
+                <p>تقدير واقعي للفريمات اللي هتجيبها، وأفضل إعدادات جرافيك تناسب جهازك عشان تلعب براحة.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🔎</div>
+                <h3>مكتشف الخنقة (Bottleneck)</h3>
+                <p>بيقولك بالظبط إيه اللي واقف قدام الأداء: هل هي الرامات، الكارت، المعالج ولا المساحة؟</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">⚡</div>
+                <h3>تجهيز الجهاز للعبة</h3>
+                <p>زرار واحد بيفضي الرامات، بيفعّل وضع الأداء العالي، وبيسألك تقفل البرامج التقيلة في الخلفية.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🖼️</div>
+                <h3>كارت مشاركة احترافي</h3>
+                <p>بيعمل صورة PNG شيك بمواصفات جهازك والنتيجة، تبعتها لأصحابك على ديسكورد والجروبات.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">📊</div>
+                <h3>جدول فريمات حسب هدفك</h3>
+                <p>اختار الدقة والفريمات اللي عايزها، وشوف الفريمات المتوقعة لكل إعداد من Low لـ Ultra.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🛠️</div>
+                <h3>نصايح ترقية بتفرق</h3>
+                <p>بيجرّب افتراضياً ترقية الرامات أو الكارت أو المعالج ويقولك أنهي واحدة هتنقلك من "مش هتشتغل" لـ "زي الفل".</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🏆</div>
+                <h3>أنسب الألعاب لجهازك</h3>
+                <p>قايمة كل الألعاب مترتبة حسب مناسبتها لمواصفاتك، بدل ما تجرّب لعبة لعبة.</p>
+            </div>
+        </div>
+
+        <h2 class="section-title">النتايج اللي هتشوفها</h2>
+        <div class="status-grid">
+            <div class="status-chip" style="--color: #22c55e;">
+                <span class="emoji">🟢</span>
+                <div class="info"><b>هتشتغل زي الفل</b><span>جهازك معدي المتطلبات</span></div>
+            </div>
+            <div class="status-chip" style="--color: #eab308;">
+                <span class="emoji">🟡</span>
+                <div class="info"><b>هتشتغل بالعافية</b><span>على الحرف بإعدادات Low</span></div>
+            </div>
+            <div class="status-chip" style="--color: #f97316;">
+                <span class="emoji">🟠</span>
+                <div class="info"><b>فيها أمل بسيط</b><span>بتحسينات وإعدادات أقل</span></div>
+            </div>
+            <div class="status-chip" style="--color: #ef4444;">
+                <span class="emoji">🔴</span>
+                <div class="info"><b>انسى يا معلم</b><span>الإمكانيات مش مساعدة</span></div>
+            </div>
+        </div>
+
+        <h2 class="section-title">أسئلة بتتكرر</h2>
+        <details>
+            <summary>ويندوز طلّع تحذير "Windows protected your PC"؟</summary>
+            <p>طبيعي جداً مع أي برنامج جديد لسه متوقعش بشهادة مدفوعة. اضغط على "More info" ثم "Run anyway". الكود كله مفتوح المصدر على GitHub وتقدر تراجعه بنفسك.</p>
+        </details>
+        <details>
+            <summary>النتيجة دقيقة قد إيه؟</summary>
+            <p>البرنامج بيعمل مقارنة ذكية بين قوة مكوناتك ومتطلبات اللعبة، مش قياس فعلي. النتيجة بتديك فكرة ممتازة، بس الأداء الحقيقي ممكن يختلف بناءً على التعريفات وحرارة الجهاز.</p>
+        </details>
+        <details>
+            <summary>البرنامج بياخد بياناتي؟</summary>
+            <p>إطلاقاً. البرنامج بيستخدم النت بس عشان يجيب متطلبات الألعاب اللي مش موجودة في القايمة المحلية. مفيش أي بيانات شخصية بتتبعت.</p>
+        </details>
+
+    </main>
+
+    <footer>
+        <p>صُنع بكل حب للمجتمع العربي 🇪🇬 | CanItRun &copy; 2026</p>
+        <p style="margin-top: 10px; font-size: 13px;">مفتوح المصدر تحت رخصة MIT</p>
+    </footer>
+
+    <script>
+        (function() {
+            var h = location.hostname;
+            var owner = "solsticedevcontact-hub"; // اسم حسابك الجديد
+            var repo = "CanItRun";
+            
+            // لو الموقع شغال على github.io هنجيب اسم المستخدم أوتوماتيك
+            if (/\.github\.io$/.test(h)) {
+                owner = h.split(".")[0];
+                repo = location.pathname.split("/")[1] || repo;
+            }
+            
+            var base = "https://github.com/" + owner + "/" + repo;
+            var dl = document.getElementById("dl");
+            dl.href = base + "/releases/latest/download/CanItRun.exe";
+            
+            // جلب معلومات آخر إصدار (الحجم والتاج)
+            fetch("https://api.github.com/repos/" + owner + "/" + repo + "/releases/latest")
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(j) {
+                    if (!j) return;
+                    var a = (j.assets || []).find(function(x) { return x.name === "CanItRun.exe"; });
+                    document.getElementById("meta").textContent = "الإصدار " + j.tag_name + (a ? " • " + (a.size / 1048576).toFixed(0) + " MB" : "") + " • مجاني • Windows 10 / 11";
+                }).catch(function() {});
+        })();
+    </script>
+</body>
+</html>
