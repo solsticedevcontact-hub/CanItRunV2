@@ -40,7 +40,7 @@ def make_card(hw, game, result, channel, path):
 
     d.rounded_rectangle((R - 560, 205, R, 285), 40, fill=result["color"])
     d.text((R - 280, 245), ar(result["label"]), font=_font(40, True), fill="#0f1115", anchor="mm")
-    fps = f"{result['fps']} FPS  ({result['res']} {result['preset']})" if result["fps"] else "—"
+    fps = f"{result['fps']} FPS" if result["fps"] else "—"
     d.text((R, 305), ar("الفريمات المتوقعة: ") + fps, font=_font(36), fill="#e5e7eb", anchor="ra")
 
     y = 375

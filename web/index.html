@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>هتشتغل ولا لأ؟</title>
+<style>
+:root{--bg:#070a14;--p:#111830;--p2:#18213f;--ln:#26325c;--tx:#eaf0ff;--mu:#8b98c4;--ac:#38e8c6;--ac2:#6d7bff;--c:#38e8c6;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:radial-gradient(800px 420px at 90% -5%,rgba(109,123,255,.2),transparent 60%),radial-gradient(700px 420px at 0 105%,rgba(56,232,198,.13),transparent 60%),var(--bg);color:var(--tx);font:15px/1.65 "Segoe UI",Tahoma,"Noto Sans Arabic",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--p2);border-radius:12px;padding:9px 16px;transition:.15s}
+button:hover{border-color:var(--ac)}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pri{background:linear-gradient(135deg,var(--ac2),var(--ac));color:#04101a;border:0;font-weight:800}
+input[type=text],textarea{width:100%;background:rgba(4,7,16,.7);border:1px solid var(--ln);border-radius:12px;padding:11px 14px}
+textarea{min-height:150px;direction:ltr;font:13px/1.5 Consolas,monospace}
+header{display:flex;align-items:center;gap:12px;padding:16px 30px;border-bottom:1px solid var(--ln);background:rgba(7,10,20,.7);backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
+header h1{font-size:21px;font-weight:900;flex:1}header h1 span{color:var(--ac)}
+.wrap{max-width:960px;margin:auto;padding:26px 24px 70px}
+.hw{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px}
+.t{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:13px 15px;min-height:78px}
+.t small{color:var(--mu);font-size:12px;display:block}.t b{display:block;font-size:14px;line-height:1.4;word-break:break-word}
+.sk{background:linear-gradient(90deg,var(--p),var(--p2),var(--p));background-size:200% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-200% 0}}
+.box{background:var(--p);border:1px solid var(--ln);border-radius:20px;padding:20px;margin-bottom:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.go{display:flex;gap:10px}.go input{flex:1;font-size:17px}.go button{padding:0 30px;font-size:17px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{padding:4px 13px;border-radius:99px;font-size:13px;background:var(--p2);border:1px solid var(--ln)}
+.res{border:2px solid var(--c);box-shadow:0 0 50px -12px var(--c);animation:up .4s}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+.res h2{font-size:30px;color:var(--c);line-height:1.3}
+.res .meta{color:var(--mu);margin-bottom:12px}
+.fps{display:inline-block;margin:6px 0 10px;padding:6px 18px;border-radius:14px;background:rgba(255,255,255,.06);font-size:19px;font-weight:800;direction:ltr}
+.sub{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04)}.sub b{display:block;font-size:13px;color:var(--mu)}
+.fl{margin-top:10px;padding:11px 14px;border-radius:14px;border:1px solid var(--ln);background:rgba(255,255,255,.03)}.fl b{display:block}.fl span{color:var(--mu);font-size:14px}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.bar small{display:flex;justify-content:space-between;color:var(--mu);font-size:13px}.bar i{display:block;height:8px;border-radius:8px;background:#0a1020;overflow:hidden;margin-top:4px}.bar i u{display:block;height:100%;background:var(--bc);border-radius:8px;transition:width .8s}
+.src{font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--ac);color:var(--ac)}
+.warn{border-color:#ffb34a;background:rgba(255,179,74,.07)}
+label.k{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--mu)}input[type=checkbox]{width:17px;height:17px;accent-color:var(--ac)}
+.modal{position:fixed;inset:0;background:rgba(3,5,12,.8);display:grid;place-items:center;padding:20px;z-index:9}.modal>div{background:var(--p);border:1px solid var(--ln);border-radius:20px;padding:22px;width:min(520px,100%)}
+#toast{position:fixed;bottom:22px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--p2);border:1px solid var(--ac);border-radius:14px;padding:10px 20px;opacity:0;transition:.2s;pointer-events:none;z-index:10}#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>🎮 هتشتغل <span>ولا لأ؟</span></h1><button id="bst">⚡ جهّز الجهاز</button><button id="set">⚙️</button></header>
+<div class="wrap">
+  <div class="hw" id="hw"></div>
+  <div class="box">
+    <div class="go"><input type="text" id="q" list="gl" placeholder="اكتب اسم أي لعبة: Cyberpunk 2077, Fortnite, GTA V…" autocomplete="off"><button class="pri" id="chk">افحص</button></div>
+    <datalist id="gl"></datalist>
+    <div class="chips" id="rec"></div>
+  </div>
+  <div id="out"></div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const T=new URLSearchParams(location.search).get("t")||"";
+const $=s=>document.querySelector(s);
+function h(tag,p,...k){const e=document.createElement(tag);for(const[a,v]of Object.entries(p||{})){if(v==null||v===false)continue;if(a==="class")e.className=v;else if(a==="style")e.style.cssText=v;else if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else e.setAttribute(a,v===true?"":v)}for(const c of k.flat(9)){if(c!=null&&c!==false)e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+async function api(p,b){const o={headers:{"X-Token":T,"Content-Type":"application/json"}};if(b!==undefined){o.method="POST";o.body=JSON.stringify(b)}const r=await fetch("/api/"+p,o);const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||"حصل خطأ");e.data=j;throw e}return j}
+let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.className="on";clearTimeout(tt);tt=setTimeout(()=>t.className="",3500)};
+const SRC={local:"قاعدة محلية",cache:"كاش",steam:"Steam",gog:"GOG",rawg:"RAWG",paste:"متطلبات لصقتها"};
+let S={},rec=[];try{rec=JSON.parse(localStorage.getItem("cir_rec")||"[]")}catch(e){}
+
+function drawHW(hw){
+  const box=$("#hw");
+  if(!hw){box.replaceChildren(...[1,2,3,4,5].map(()=>h("div",{class:"t sk"})));return}
+  const t=(l,v,s)=>h("div",{class:"t"},h("small",{},l),h("b",{},v),s?h("small",{},s):null);
+  box.replaceChildren(t("الجهاز",hw.device,hw.os),t("المعالج",hw.cpu_name,hw.cores+" أنوية / "+hw.threads+" خيوط"),
+    t("كارت الشاشة",hw.gpu_name,hw.gpu_vram?hw.gpu_vram+" GB VRAM":""),t("الرامات",hw.ram_total+" GB","فاضي حالياً "+hw.ram_avail+" GB"),
+    t("التخزين",hw.disk_type+" · فاضل "+hw.disk_free+" GB","من "+hw.disk_total+" GB"))}
+async function poll(){try{const s=await api("state");S=s;drawHW(s.hw);$("#gl").replaceChildren(...s.games.map(g=>h("option",{value:g})));
+  if(s.err)toast("مشكلة في فحص الجهاز: "+s.err)}catch(e){}}
+function chips(){$("#rec").replaceChildren(...rec.map(n=>h("button",{class:"chip",onclick:()=>{$("#q").value=n;check()}},n)))}
+function meter(label,r){const v=Math.max(0,Math.min(r,1.6));const c=r>=1?"#38e8c6":r>=.7?"#ffd34a":"#ff6b6b";
+  return h("div",{class:"bar",style:"--bc:"+c},h("small",{},h("span",{},label),h("span",{},Math.round(r*100)+"% من المطلوب"))  ,h("i",{},h("u",{style:`width:${v/1.6*100}%`})))}
+function show(d){
+  const r=d.result,g=d.game,rr=r.ratios.rec,out=$("#out");
+  const note=g.estimated?h("div",{class:"fl warn",style:"margin-top:12px"},h("span",{},"⚠️ بعض المتطلبات اتقدّرت لإن المصدر مكتبهاش بالكامل، فالنتيجة تقريبية أكتر."))  :null;
+  out.replaceChildren(h("div",{class:"box res",style:"--c:"+r.color},
+    h("div",{class:"meta row"},h("b",{},g.name),h("span",{class:"src"},"المصدر: "+(SRC[d.source]||d.source))),
+    h("h2",{},r.title),r.fps?h("div",{class:"fps"},r.fps+" FPS"):null,h("p",{},r.message),
+    h("div",{class:"sub"},h("b",{},"⚙️ أفضل إعدادات"),r.settings),h("div",{class:"sub"},h("b",{},"🔎 الخنقة"),r.bottleneck),
+    r.flags.map(f=>h("div",{class:"fl"},h("b",{},f.emoji+" "+f.title),h("span",{},f.text))),note,
+    h("div",{class:"bars"},meter("كارت الشاشة",rr.gpu),meter("المعالج",rr.cpu),meter("الرامات",rr.ram),meter("المساحة",rr.storage))));
+  out.scrollIntoView({behavior:"smooth",block:"start"})}
+async function check(){
+  const q=$("#q").value.trim();if(!q)return toast("اكتب اسم لعبة الأول");
+  const b=$("#chk");b.disabled=true;b.textContent="بيدوّر…";
+  try{const d=await api("check",{query:q});show(d);rec=[d.game.name,...rec.filter(x=>x!==d.game.name)].slice(0,6);chips();try{localStorage.setItem("cir_rec",JSON.stringify(rec))}catch(e){}drawHW(d.hw)}
+  catch(e){if(e.data&&e.data.paste)pasteBox(q,e.data.detail);else toast(e.message)}
+  b.disabled=false;b.textContent="افحص"}
+function pasteBox(name,detail){
+  const nm=h("input",{type:"text",value:name}),tx=h("textarea",{placeholder:"Minimum:\nProcessor: Intel Core i5-8400\nMemory: 8 GB RAM\nGraphics: NVIDIA GTX 1060\nStorage: 60 GB\n\nRecommended:\nProcessor: ...\nMemory: 16 GB RAM\nGraphics: ..."}),on=h("input",{type:"checkbox"});
+  const go=h("button",{class:"pri",onclick:async()=>{try{const d=await api("paste",{name:nm.value,text:tx.value,online:on.checked});show(d)}catch(e){toast(e.message)}}},"افحص بالمتطلبات دي");
+  $("#out").replaceChildren(h("div",{class:"box warn"},h("h3",{},"🔎 ملقتش اللعبة دي أونلاين"),
+    h("p",{style:"color:var(--mu);margin:6px 0 14px"},"جرّبت Steam وGOG"+(S.rawg?" وRAWG":"")+" ومفيش متطلبات. افتح صفحة اللعبة في أي متجر (Epic أو Xbox أو Ubisoft أو الموقع الرسمي)، وانسخ قسم System Requirements والصقه هنا، وأنا أحلله."),
+    h("input",{type:"hidden"}),nm,h("div",{style:"height:10px"}),tx,h("label",{class:"k"},on,"لعبة أونلاين"),go,
+    detail?h("details",{style:"margin-top:12px;color:var(--mu)"},h("summary",{},"تفاصيل"),h("pre",{style:"white-space:pre-wrap;direction:ltr;font-size:12px"},detail)):null))}
+function modal(...k){const m=h("div",{class:"modal",onclick:e=>{if(e.target===m)m.remove()}},h("div",{},k));document.body.append(m);return m}
+$("#set").onclick=()=>{const k=h("input",{type:"text",placeholder:"مفتاح RAWG (اختياري)",style:"direction:ltr"});const m=modal(h("h3",{},"⚙️ مصادر إضافية"),
+  h("p",{style:"color:var(--mu);margin:8px 0 12px"},"البرنامج بيبحث في Steam وGOG تلقائياً. لو ضفت مفتاح RAWG المجاني (من rawg.io/apidocs) هيبحث فيه كمان. المفتاح بيتخزن على جهازك بس."),
+  k,h("div",{class:"row",style:"margin-top:14px"},h("button",{class:"pri",onclick:async()=>{await api("settings",{rawg_key:k.value});m.remove();toast("اتحفظ ✅");poll()}},"حفظ"),
+  h("button",{onclick:()=>api("rescan",{}).then(()=>{m.remove();drawHW(null);toast("بيعيد فحص الجهاز…")})},"🔄 أعد فحص الجهاز"),h("button",{onclick:()=>m.remove()},"إغلاق")))};
+$("#bst").onclick=()=>{const bg=S.bg||[];const run=async c=>{m.remove();try{const r=await api("boost",{close:c});drawHW(r.hw);toast(`تمام ✅ اتقفل ${r.closed} برنامج · الأداء العالي: ${r.perf?"اتفعّل":"ماتفعّلش"}`)}catch(e){toast(e.message)}};
+  const m=modal(h("h3",{},"⚡ تجهيز الجهاز للعب"),bg.length?h("div",{},h("p",{style:"color:var(--mu);margin:8px 0"},"برامج شغالة في الخلفية:"),bg.map(([n,mb])=>h("div",{class:"fl"},n+" · "+mb+" MB"))):h("p",{style:"color:var(--mu);margin:8px 0"},"مفيش برامج تقيلة في الخلفية."),
+  h("div",{class:"row",style:"margin-top:14px"},bg.length?h("button",{class:"pri",onclick:()=>run(true)},"اطلب منهم يقفلوا"):null,h("button",{class:bg.length?"":"pri",onclick:()=>run(false)},"فعّل الأداء العالي بس"),h("button",{onclick:()=>m.remove()},"إلغاء")))};
+$("#chk").onclick=check;$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")check()});
+drawHW(null);chips();poll();setInterval(poll,5000);
+</script>
+</body>
+</html>

@@ -1,5 +1,4 @@
 """زرار تجهيز الجهاز للعبة: تفضية رامات + وضع الأداء + قفل برامج خلفية (بموافقتك)."""
-import ctypes
 import os
 import subprocess
 
@@ -29,23 +28,6 @@ def find_background():
     return [(k, round(v[0]), v[1]) for k, v in sorted(found.items(), key=lambda x: -x[1][0])]
 
 
-def trim_memory():
-    """بيفضّي الـ Working Set للعمليات. بيرجع تقدير للـ MB اللي اتحررت."""
-    if os.name != "nt":
-        return 0
-    k32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
-    before = psutil.virtual_memory().available
-    for p in psutil.process_iter(["pid"]):
-        try:
-            h = k32.OpenProcess(0x0100 | 0x0400, False, p.info["pid"])  # SET_QUOTA | QUERY_INFO
-            if h:
-                psapi.EmptyWorkingSet(h)
-                k32.CloseHandle(h)
-        except Exception:
-            pass
-    return max(0, (psutil.virtual_memory().available - before) // 1024 ** 2)
-
-
 def set_high_performance():
     if os.name != "nt":
         return False
@@ -58,12 +40,16 @@ def set_high_performance():
 
 
 def close_apps(apps):
+    """بيطلب من البرامج تقفل نفسها بشكل لطيف (من غير قتل إجباري)."""
     closed = 0
+    if os.name != "nt":
+        return 0
     for _, _, pids in apps:
         for pid in pids:
             try:
-                psutil.Process(pid).terminate()
-                closed += 1
+                r = subprocess.run(["taskkill", "/PID", str(int(pid))], capture_output=True,
+                                   creationflags=0x08000000, timeout=10)
+                closed += r.returncode == 0
             except Exception:
                 pass
     return closed

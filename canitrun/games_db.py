@@ -2,8 +2,6 @@
 import difflib
 import re
 
-from . import storage
-
 GAMES = {}
 
 
@@ -45,40 +43,6 @@ _g("God of War", (8, 62, 12), (8, 100, 15), 70, ssd=True)
 _g("Black Myth: Wukong", (16, 95, 15), (16, 150, 20), 130, ssd=True, dx=12)
 _g("Stardew Valley", (2, 5, 4), (4, 8, 5), 1)
 
-_g("Helldivers 2", (8, 62, 13), (16, 140, 16), 100, ssd=True, online=True, dx=12)
-_g("Palworld", (16, 62, 12), (16, 110, 14), 40, online=True)
-_g("Lethal Company", (4, 10, 6), (8, 25, 9), 1, online=True)
-_g("Terraria", (2, 5, 4), (4, 10, 6), 1, online=True, fps=144)
-_g("Hades", (4, 15, 6), (8, 30, 9), 15)
-_g("Hollow Knight", (4, 10, 5), (4, 15, 7), 9, fps=90)
-_g("Skyrim Special Edition", (4, 40, 9), (8, 70, 12), 12)
-_g("Fallout 4", (8, 50, 10), (8, 80, 13), 30)
-_g("Starfield", (16, 110, 13), (16, 175, 18), 140, ssd=True, dx=12)
-_g("Diablo IV", (8, 62, 11), (16, 100, 15), 90, ssd=True, online=True)
-_g("Lost Ark", (8, 60, 11), (16, 100, 15), 90, online=True)
-_g("Rust", (8, 70, 12), (16, 100, 16), 25, online=True, fps=90)
-_g("Valheim", (8, 60, 11), (16, 90, 15), 2, online=True)
-_g("Sea of Thieves", (8, 62, 10), (16, 100, 14), 40, online=True)
-_g("Destiny 2", (6, 40, 10), (16, 110, 15), 105, online=True)
-_g("Warframe", (4, 25, 8), (8, 55, 12), 60, online=True)
-_g("Marvel Rivals", (16, 75, 12), (16, 125, 16), 90, ssd=True, online=True, dx=12)
-_g("Wuthering Waves", (16, 70, 12), (16, 110, 15), 40, online=True)
-_g("Honkai: Star Rail", (4, 35, 9), (8, 70, 12), 20, online=True)
-_g("Mortal Kombat 1", (8, 75, 12), (16, 110, 15), 100, online=True, dx=12)
-_g("Tekken 8", (16, 85, 13), (16, 130, 16), 100, ssd=True, online=True, dx=12)
-_g("Street Fighter 6", (8, 62, 12), (16, 100, 15), 60, online=True)
-_g("Marvel's Spider-Man Remastered", (8, 62, 11), (16, 110, 15), 75, ssd=True, dx=12)
-_g("The Last of Us Part I", (16, 100, 15), (16, 160, 18), 100, ssd=True, dx=12)
-_g("Alan Wake 2", (16, 130, 15), (16, 200, 19), 90, ssd=True, dx=12)
-_g("Assassin's Creed Mirage", (8, 70, 12), (16, 110, 15), 40, ssd=True)
-_g("Escape from Tarkov", (16, 60, 13), (32, 110, 17), 40, online=True, fps=90)
-_g("Monster Hunter Wilds", (16, 110, 15), (16, 175, 18), 75, ssd=True, online=True, dx=12)
-_g("Ghost of Tsushima", (8, 75, 12), (16, 110, 15), 75, ssd=True)
-_g("Dying Light 2", (8, 75, 12), (16, 140, 16), 60, ssd=True, dx=12)
-_g("Euro Truck Simulator 2", (4, 15, 7), (8, 45, 11), 20)
-_g("Phasmophobia", (8, 40, 10), (16, 70, 13), 25, online=True)
-_g("Dead by Daylight", (8, 60, 11), (16, 100, 15), 60, online=True)
-
 ALIASES = {
     "ببجي": "PUBG: Battlegrounds", "pubg": "PUBG: Battlegrounds", "فورتنايت": "Fortnite",
     "فورت نايت": "Fortnite", "روبلوكس": "Roblox", "روبلكس": "Roblox", "ماينكرافت": "Minecraft",
@@ -92,34 +56,11 @@ ALIASES = {
     "rdr2": "Red Dead Redemption 2", "سايبربانك": "Cyberpunk 2077", "ايلدن رينج": "Elden Ring",
     "جينشن": "Genshin Impact", "أبيكس": "Apex Legends", "ابيكس": "Apex Legends",
     "اوفرواتش": "Overwatch 2", "روكيت ليج": "Rocket League", "امونج اس": "Among Us",
-    "هيلدايفرز": "Helldivers 2", "helldivers": "Helldivers 2", "بالورلد": "Palworld",
-    "ديابلو": "Diablo IV", "diablo 4": "Diablo IV", "ستارفيلد": "Starfield", "رست": "Rust",
-    "تاركوف": "Escape from Tarkov", "tarkov": "Escape from Tarkov", "ديستني": "Destiny 2",
-    "سبايدرمان": "Marvel's Spider-Man Remastered", "spiderman": "Marvel's Spider-Man Remastered",
-    "اخر منا": "The Last of Us Part I", "last of us": "The Last of Us Part I",
-    "مونستر هنتر": "Monster Hunter Wilds", "تيكن": "Tekken 8", "tekken": "Tekken 8",
-    "ستريت فايتر": "Street Fighter 6", "mk1": "Mortal Kombat 1", "skyrim": "Skyrim Special Edition",
-    "سكايريم": "Skyrim Special Edition", "فولاوت": "Fallout 4", "fallout": "Fallout 4",
-    "ماركفل رايفلز": "Marvel Rivals", "marvel rivals": "Marvel Rivals", "هوكاي": "Honkai: Star Rail",
 }
 
 
-def all_games():
-    """الألعاب الجاهزة + اللي المستخدم ضافها بإيده."""
-    d = dict(GAMES)
-    d.update(storage.custom_all())
-    return d
-
-
-def add_custom(game):
-    game = dict(game)
-    game["source"] = "custom"
-    storage.custom_add(game)
-    return game
-
-
 def names():
-    return list(all_games())
+    return list(GAMES)
 
 
 def _norm(s):
@@ -130,20 +71,14 @@ def find_local(query):
     q = _norm(query)
     if not q:
         return None
-    games = all_games()
     for key, target in ALIASES.items():
-        if _norm(key) == q and target in games:
-            return games[target]
-    table = {_norm(n): n for n in games}
+        if _norm(key) == q:
+            return GAMES[target]
+    table = {_norm(n): n for n in GAMES}
     if q in table:
-        return games[table[q]]
-    # تطابق جزئي بس لو النتيجة واحدة بس (عشان "Hades 2" ميرجعش "Hades" بالغلط)
-    if len(q) >= 4:
-        hits = [o for n, o in table.items() if n.startswith(q) or q in n.split()]
-        if len(hits) == 1:
-            return games[hits[0]]
-    digits = lambda x: re.findall(r"\d+", x)  # noqa: E731
-    for c in difflib.get_close_matches(q, table, n=3, cutoff=0.82):
-        if digits(c) == digits(q):  # "hades 2" مش "hades"
-            return games[table[c]]
-    return None
+        return GAMES[table[q]]
+    for n, orig in table.items():
+        if len(q) >= 4 and (q in n or n in q):
+            return GAMES[orig]
+    close = difflib.get_close_matches(q, table, n=1, cutoff=0.82)
+    return GAMES[table[close[0]]] if close else None

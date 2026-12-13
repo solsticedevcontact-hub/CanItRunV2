@@ -67,51 +67,6 @@ def _nvidia_vram():
         return {}
 
 
-def _registry_vram():
-    """VRAM حقيقي من الريجستري (AdapterRAM بيقف عند 4GB). بيرجع {اسم الكارت: GB}."""
-    rows = _ps_json(r"Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' "
-                    r"-ErrorAction SilentlyContinue | Select-Object DriverDesc,"
-                    r"@{n='Mem';e={$_.'HardwareInformation.qwMemorySize'}}")
-    res = {}
-    for r in rows:
-        try:
-            if isinstance(r, dict) and r.get("DriverDesc") and r.get("Mem"):
-                res[r["DriverDesc"].strip().lower()] = round(int(r["Mem"]) / 1024 ** 3, 1)
-        except Exception:
-            pass
-    return res
-
-
-def list_drives():
-    """الدرايفات الثابتة: [{mount, free, total}] (GB)."""
-    out = []
-    try:
-        for p in psutil.disk_partitions(all=False):
-            if os.name == "nt" and "fixed" not in p.opts.lower():
-                continue
-            try:
-                u = shutil.disk_usage(p.mountpoint)
-            except Exception:
-                continue
-            out.append({"mount": p.mountpoint, "free": round(u.free / 1024 ** 3), "total": round(u.total / 1024 ** 3)})
-    except Exception:
-        pass
-    return out
-
-
-def set_install_drive(hw, mount):
-    """بيغيّر الدرايف اللي اللعبة هتتسطب عليه (بيأثر على المساحة والتنبيهات)."""
-    d = next((x for x in hw.get("drives", []) if x["mount"].lower() == mount.lower()), None)
-    if d is None:
-        du = shutil.disk_usage(mount)
-        d = {"mount": mount, "free": round(du.free / 1024 ** 3), "total": round(du.total / 1024 ** 3)}
-    hw["install_drive"] = d["mount"]
-    hw["disk_free"], hw["disk_total"] = d["free"], d["total"]
-    is_sys = d["mount"].lower() == hw.get("sys_drive", "").lower()
-    hw["disk_type"] = hw.get("sys_disk_type", "غير معروف") if is_sys else "غير معروف"
-    return hw
-
-
 def _clean(s):
     s = (s or "").strip()
     return "" if any(j in s.lower() for j in _JUNK) else s
@@ -142,7 +97,6 @@ def scan():
 
     # --- كارت الشاشة ---
     nv = _nvidia_vram()
-    reg = _registry_vram()
     gpus = _ps_json(
         "Get-CimInstance Win32_VideoController | Select Name,AdapterRAM,DriverVersion,"
         "@{n='DriverDate';e={if($_.DriverDate){$_.DriverDate.ToString('yyyy-MM-dd')}}}"
@@ -154,8 +108,6 @@ def scan():
             continue
         score = gpu_score(name)
         vram = nv.get(name.lower())
-        if vram is None:
-            vram = reg.get(name.lower())
         if vram is None:
             ram = g.get("AdapterRAM") or 0
             vram = round(ram / 1024 ** 3, 1) if 0 < ram < 4294967295 else None
@@ -172,12 +124,12 @@ def scan():
         hw["gpu_score"] = 25  # تقدير متحفظ لو الكارت مش في القاعدة
 
     # --- التخزين ---
-    sysdrive = (os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else "/"
-    hw["sys_drive"] = sysdrive
-    hw["drives"] = list_drives()
+    drive = os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"
+    du = shutil.disk_usage(drive)
+    hw["disk_free"] = round(du.free / 1024 ** 3)
+    hw["disk_total"] = round(du.total / 1024 ** 3)
     kinds = " ".join(str(d.get("MediaType", "")) for d in _ps_json("Get-PhysicalDisk | Select MediaType")).lower()
-    hw["sys_disk_type"] = "SSD" if "ssd" in kinds else "HDD" if "hdd" in kinds else "غير معروف"
-    set_install_drive(hw, sysdrive)
+    hw["disk_type"] = "SSD" if "ssd" in kinds else "HDD" if "hdd" in kinds else "غير معروف"
 
     # --- لابتوب؟ ---
     try:

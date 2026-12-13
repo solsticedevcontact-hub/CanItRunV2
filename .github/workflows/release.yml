@@ -20,15 +20,26 @@ jobs:
         run: python -m pip install -r requirements.txt pyinstaller
       - name: Test
         run: python -m unittest discover -s tests
-      - name: Build exe
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name CanItRun --collect-all customtkinter --collect-all arabic_reshaper main.py
+      - name: Build (onedir, no UPX)
+        run: python -m PyInstaller --noconfirm --clean --noupx --onedir --add-data "web;web" --windowed --name CanItRun --version-file version_info.txt --collect-all arabic_reshaper main.py
+      - name: Package + SHA256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/CanItRun -DestinationPath dist/CanItRun.zip -Force
+          $h = (Get-FileHash dist/CanItRun.zip -Algorithm SHA256).Hash
+          "$h  CanItRun.zip" | Out-File dist/CanItRun.zip.sha256.txt -Encoding ascii
+          Write-Host "SHA256: $h"
       - uses: actions/upload-artifact@v4
         with:
           name: CanItRun
-          path: dist/CanItRun.exe
+          path: |
+            dist/CanItRun.zip
+            dist/CanItRun.zip.sha256.txt
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/CanItRun.exe
+          files: |
+            dist/CanItRun.zip
+            dist/CanItRun.zip.sha256.txt
           generate_release_notes: true

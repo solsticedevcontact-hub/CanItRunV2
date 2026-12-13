@@ -1,4 +1,4 @@
-from canitrun.ui import App
+from canitrun.server import run
 
 if __name__ == "__main__":
-    App().mainloop()
+    run()

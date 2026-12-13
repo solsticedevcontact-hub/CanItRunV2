@@ -1,4 +1,4 @@
-"""مصادر متطلبات الألعاب: Steam + PCGamingWiki (بيغطي Epic / GOG / Battle.net وألعاب برا Steam) + لصق نص + كاش."""
+"""بحث تلقائي عن متطلبات أي لعبة عبر Steam Store API، مع كاش محلي."""
 import difflib
 import html
 import json
@@ -10,9 +10,7 @@ from .games_db import find_local
 from .gpu_db import gpu_score
 from .storage import cache_get, cache_set
 
-UA = {"User-Agent": "Mozilla/5.0 CanItRun/2.0"}
-PCGW_API = "https://www.pcgamingwiki.com/w/api.php"
-DEF_MIN = {"ram": 4, "gpu": 25, "cpu": 8}
+UA = {"User-Agent": "Mozilla/5.0 CanItRun/1.0"}
 
 
 class OnlineError(Exception):
@@ -28,25 +26,14 @@ def _get(url, timeout=8):
         raise OnlineError(str(e)) from e
 
 
-def fetch_image(url):
-    """بيجيب صورة الغلاف (bytes) أو None."""
-    if not url:
-        return None
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=8) as r:
-            return r.read(3_000_000)
-    except Exception:
-        return None
-
-
 # ---------- تحليل نص المتطلبات ----------
 def _text(raw):
-    raw = re.sub(r"<br\s*/?>|</li>|</p>|</tr>", "\n", raw or "", flags=re.I)
+    raw = re.sub(r"<br\s*/?>|</li>|</p>", "\n", raw or "", flags=re.I)
     return html.unescape(re.sub(r"<[^>]+>", "", raw))
 
 
 def _num(pattern, text):
-    m = re.search(pattern, text, re.I | re.M)
+    m = re.search(pattern, text, re.I)
     if not m:
         return None
     v = float(m.group(1))
@@ -56,12 +43,6 @@ def _num(pattern, text):
 
 def _split(s):
     return [p for p in re.split(r"\s+or\s+|/|,|\||;|\sأو\s", s, flags=re.I) if p.strip()]
-
-
-def _vram(s):
-    m = (re.search(r"(\d+(?:\.\d+)?)\s*gb\s*(?:of\s*)?(?:v?ram|video|dedicated)", s, re.I)
-         or re.search(r"v?ram[^0-9\n]{0,12}(\d+(?:\.\d+)?)\s*gb", s, re.I))
-    return float(m.group(1)) if m else None
 
 
 def _one_cpu(p):
@@ -102,22 +83,18 @@ def _avg(vals):
     return sum(vals) / len(vals) if vals else None
 
 
-_L = r"^[\s\-•*·]*"  # بداية السطر (مع احتمال علامة نقطة)
-
-
 def parse_requirements(raw, default):
-    """بيحوّل نص/HTML المتطلبات لـ {ram, gpu, cpu} + معلومات إضافية. default للقيم الناقصة."""
+    """بيحوّل HTML المتطلبات لـ {ram, gpu, cpu} + معلومات إضافية. default للقيم الناقصة."""
     t = _text(raw)
     out = dict(default)
     est = False
-    ram = _num(_L + r"(?:system\s+|physical\s+)?(?:memory|ram)[^:\n]*:\s*(\d+(?:\.\d+)?)\s*(gb|mb)", t)
+    ram = _num(r"(?:memory|ram)[^:\n]*:\s*(\d+(?:\.\d+)?)\s*(gb|mb)", t)
     if ram:
         out["ram"] = ram
     else:
         est = True
-    m = re.search(_L + r"(?:graphics(?:\s+card)?|video\s+card|gpu|graphics\s+processor)[^:\n]*:\s*(.+)", t, re.I | re.M)
+    m = re.search(r"(?:graphics|video card|gpu|video)[^:\n]*:\s*(.+)", t, re.I)
     g = _avg([gpu_score(p) for p in _split(m.group(1))]) if m else None
-    vram = _vram(m.group(1)) if m else None
     if g is None and m:
         vm = re.search(r"(\d+)\s*gb", m.group(1), re.I)  # مثال: "2 GB VRAM"
         g = min(60, int(vm.group(1)) * 18) if vm else None
@@ -125,249 +102,132 @@ def parse_requirements(raw, default):
         out["gpu"] = round(g)
     else:
         est = True
-    m = re.search(_L + r"(?:processor|cpu)[^:\n]*:\s*(.+)", t, re.I | re.M)
+    m = re.search(r"(?:processor|cpu)[^:\n]*:\s*(.+)", t, re.I)
     c = _avg([_one_cpu(p) for p in _split(m.group(1))]) if m else None
     if c:
         out["cpu"] = round(c, 1)
     else:
         est = True
-    size = _num(_L + r"(?:storage|hard\s+drive|hard\s+disk|disk\s+space|hdd|ssd|available\s+space|free\s+space|install(?:ed|ation)?\s+size)[^:\n]*:\s*(\d+(?:\.\d+)?)\s*(gb|mb|tb)", t)
+    size = _num(r"(?:storage|hard drive|disk space|hdd|available space)[^:\n]*:\s*(\d+(?:\.\d+)?)\s*(gb|mb|tb)", t)
     dx = re.search(r"directx[^:\n]*:\s*(?:version\s*)?(\d+)", t, re.I)
-    return out, {"size": size, "ssd": "ssd" in t.lower(), "dx": int(dx.group(1)) if dx else 11,
-                 "estimated": est, "vram": vram}
+    return out, {"size": size, "ssd": "ssd" in t.lower(), "dx": int(dx.group(1)) if dx else 11, "estimated": est}
 
 
-def _assemble(name, mn_raw, rc_raw, source, online=False, image=None):
-    """بيبني قاموس اللعبة من نص الحد الأدنى والموصى به (الموصى ممكن يكون ناقص)."""
-    mn, mi = parse_requirements(mn_raw, DEF_MIN)
-    if rc_raw and rc_raw.strip():
-        rc, ri = parse_requirements(rc_raw, {"ram": max(8, mn["ram"]), "gpu": max(70, mn["gpu"] * 1.8),
-                                             "cpu": max(14, mn["cpu"] * 1.4)})
-    else:  # مفيش Recommended: نقدّر من الـ Minimum
+# ---------- البحث في Steam ----------
+def fetch_steam(query):
+    q = urllib.parse.quote(query)
+    res = _get(f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=us")
+    items = res.get("items") or []
+    if not items:
+        raise LookupError("not found")
+    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), i["name"].lower()).ratio())
+    det = _get(f"https://store.steampowered.com/api/appdetails?appids={best['id']}&l=english")
+    data = (det.get(str(best["id"])) or {}).get("data") or {}
+    req = data.get("pc_requirements")
+    if not isinstance(req, dict) or not req.get("minimum"):
+        raise LookupError("no requirements")
+    mn, mi = parse_requirements(req.get("minimum"), {"ram": 4, "gpu": 25, "cpu": 8})
+    rc, ri = parse_requirements(req.get("recommended") or req["minimum"],
+                                {"ram": max(8, mn["ram"]), "gpu": max(70, mn["gpu"] * 1.8), "cpu": max(14, mn["cpu"] * 1.4)})
+    if not req.get("recommended"):  # مفيش Recommended: نقدّر من الـ Minimum
         rc = {"ram": max(8, mn["ram"] * 2 if mn["ram"] < 8 else mn["ram"]), "gpu": round(mn["gpu"] * 1.8),
               "cpu": round(mn["cpu"] * 1.4, 1)}
-        ri = {"size": None, "ssd": False, "dx": 11, "estimated": True, "vram": None}
-    for k in rc:  # الموصى به مينفعش يكون أقل من الأدنى
-        rc[k] = max(rc[k], mn[k])
+        ri["estimated"] = True
+    cats = " ".join(c.get("description", "") for c in data.get("categories", []))
     return {
-        "name": name, "min": mn, "rec": rc, "size": mi["size"] or ri["size"] or 30,
-        "ssd": mi["ssd"] or ri["ssd"], "online": online, "dx": max(mi["dx"], ri["dx"]), "fps": 60,
-        "source": source, "estimated": mi["estimated"] or ri["estimated"],
-        "vram": ri.get("vram") or mi.get("vram"), "image": image,
+        "name": data.get("name", best["name"]), "min": mn, "rec": rc,
+        "size": mi["size"] or ri["size"] or 30, "ssd": mi["ssd"] or ri["ssd"],
+        "online": bool(re.search(r"online|mmo", cats, re.I)), "dx": max(mi["dx"], ri["dx"]),
+        "fps": 60, "source": "steam", "estimated": mi["estimated"] or ri["estimated"],
     }
 
 
-def parse_pasted(name, text):
-    """متطلبات منسوخة بإيدك من أي موقع (Epic, GOG, Ubisoft, الموقع الرسمي...)."""
-    if not (name or "").strip() or not (text or "").strip():
-        raise ValueError("الاسم والمتطلبات مطلوبين")
-    t = _text(text)
-    marks = list(re.finditer(r"^[^\w\n]*(minimum|recommended)\b", t, re.I | re.M))
-    mn_t, rc_t = t, ""
-    kinds = [(m.group(1).lower(), m.start()) for m in marks]
-    if kinds:
-        bounds = [p for _, p in kinds] + [len(t)]
-        parts = {}
-        for i, (kind, _) in enumerate(kinds):
-            parts.setdefault(kind, t[bounds[i]:bounds[i + 1]])
-        mn_t, rc_t = parts.get("minimum", ""), parts.get("recommended", "")
-        if not mn_t:  # فيه Recommended بس
-            mn_t, rc_t = rc_t, ""
-    g = _assemble(name.strip(), mn_t, rc_t, "custom", online=bool(re.search(r"online|multiplayer", t, re.I)))
-    return g
+# ---------- مصادر تانية غير Steam ----------
+D_MIN = {"ram": 4, "gpu": 25, "cpu": 8}
 
 
-# ---------- Steam ----------
-_JUNK_NAME = re.compile(r"soundtrack|\bost\b|\bdlc\b|art\s*book|dedicated server|\bdemo\b|playtest|season pass|"
-                        r"expansion pass|bundle|upgrade|artbook", re.I)
+def _build(name, mn_txt, rc_txt, source, size=None, ssd=False, online=False):
+    """بيبني لعبة من نص متطلبات (من أي مصدر) بنفس شكل قاعدة البيانات."""
+    mn, mi = parse_requirements(mn_txt, D_MIN)
+    if rc_txt:
+        rc, ri = parse_requirements(rc_txt, {"ram": max(8, mn["ram"]), "gpu": max(70, mn["gpu"] * 1.8), "cpu": max(14, mn["cpu"] * 1.4)})
+    else:
+        rc = {"ram": max(8, mn["ram"] * 2 if mn["ram"] < 8 else mn["ram"]), "gpu": round(mn["gpu"] * 1.8), "cpu": round(mn["cpu"] * 1.4, 1)}
+        ri = {"size": None, "ssd": False, "dx": 11, "estimated": True}
+    return {"name": name, "min": mn, "rec": rc, "size": size or mi["size"] or ri["size"] or 30,
+            "ssd": ssd or mi["ssd"] or ri["ssd"], "online": online, "dx": max(mi["dx"], ri["dx"]), "fps": 60,
+            "source": source, "estimated": mi["estimated"] or ri["estimated"]}
 
 
-def _steam_appid(query):
-    m = re.search(r"store\.steampowered\.com/app/(\d+)", query) or re.match(r"\s*appid\s*[:=]?\s*(\d+)\s*$", query, re.I)
-    return int(m.group(1)) if m else None
+def split_blocks(text):
+    """بيفصل نص فيه Minimum وRecommended مع بعض."""
+    t = text or ""
+    m = re.search(r"recommended|الموصى|المطلوب للأداء", t, re.I)
+    return (t[:m.start()], t[m.start():]) if m else (t, "")
 
 
-def steam_candidates(query):
-    q = urllib.parse.quote(query)
-    res = _get(f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=us")
-    items = [i for i in (res.get("items") or []) if i.get("type", "app") == "app"]
-    if not _JUNK_NAME.search(query):
-        items = [i for i in items if not _JUNK_NAME.search(i.get("name", ""))] or items
-
-    def score(i):
-        n = i["name"].lower()
-        return difflib.SequenceMatcher(None, query.lower(), n).ratio() + (0.15 if n.startswith(query.lower()) else 0)
-    return sorted(items, key=score, reverse=True)
-
-
-def _steam_details(appid, fallback_name=""):
-    det = _get(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")
-    data = (det.get(str(appid)) or {}).get("data") or {}
-    req = data.get("pc_requirements")
-    if not isinstance(req, dict) or not req.get("minimum"):
-        return None
-    cats = " ".join(c.get("description", "") for c in data.get("categories", []))
-    g = _assemble(data.get("name", fallback_name), req.get("minimum"), req.get("recommended"), "steam",
-                  online=bool(re.search(r"online|mmo", cats, re.I)), image=data.get("header_image"))
-    return g
-
-
-def fetch_steam(query):
-    appid = _steam_appid(query)
-    if appid:
-        g = _steam_details(appid)
-        if g:
-            return g
+def from_pasted(name, text, rec_text="", size=None, ssd=False, online=False):
+    mn_txt, rc_txt = (text, rec_text) if rec_text else split_blocks(text)
+    if not re.search(r"(memory|ram|graphics|processor|cpu|video)", mn_txt, re.I):
         raise LookupError("no requirements")
-    for item in steam_candidates(query)[:3]:  # لو الأولى DLC أو من غير متطلبات نجرّب اللي بعدها
-        g = _steam_details(item["id"], item["name"])
-        if g:
-            return g
-    raise LookupError("not found")
+    return _build(name, mn_txt, rc_txt, "paste", size, ssd, online)
 
 
-# ---------- PCGamingWiki (ألعاب برا Steam) ----------
-def _template_blocks(wt, name="system requirements"):
-    out, low, i = [], wt.lower(), 0
-    key = "{{" + name
-    while True:
-        i = low.find(key, i)
-        if i < 0:
-            break
-        depth, j = 0, i
-        while j < len(wt) - 1:
-            two = wt[j:j + 2]
-            if two == "{{":
-                depth += 1
-                j += 2
-            elif two == "}}":
-                depth -= 1
-                j += 2
-                if depth == 0:
-                    break
-            else:
-                j += 1
-        if depth != 0:
-            break
-        out.append(wt[i + 2:j - 2])
-        i = j
-    return out
-
-
-def _wiki_clean(v):
-    v = re.sub(r"<ref[^>]*>.*?</ref>|<ref[^>]*/>", "", v, flags=re.S | re.I)
-    v = re.sub(r"<br\s*/?>", " / ", v, flags=re.I)
-    for _ in range(3):
-        v = re.sub(r"\{\{[^{}]*\}\}", "", v)
-    v = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", v)
-    v = re.sub(r"<[^>]+>|'''?", "", v)
-    return re.sub(r"\s+", " ", html.unescape(v)).strip()
-
-
-def _params(block):
-    parts, depth, cur, i = [], 0, "", 0
-    while i < len(block):
-        two = block[i:i + 2]
-        if two in ("{{", "[["):
-            depth += 1
-            cur += two
-            i += 2
-            continue
-        if two in ("}}", "]]"):
-            depth -= 1
-            cur += two
-            i += 2
-            continue
-        if block[i] == "|" and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += block[i]
-        i += 1
-    parts.append(cur)
-    d = {}
-    for p in parts[1:]:
-        if "=" in p:
-            k, v = p.split("=", 1)
-            d[k.strip().lower()] = _wiki_clean(v)
-    return d
-
-
-def _bare_unit(v):
-    return v + " GB" if re.fullmatch(r"\d+(?:\.\d+)?", v or "") else v
-
-
-def _pcgw_text(d, pre):
-    """بيحوّل حقول قالب PCGamingWiki لنص بنفس شكل Steam عشان نستخدم نفس المحلل."""
-    L = []
-    if d.get(pre + "ram"):
-        L.append(f"Memory: {_bare_unit(d[pre + 'ram'])}")
-    cpus = [d.get(pre + k) for k in ("cpu", "cpu2") if d.get(pre + k)]
-    if cpus:
-        L.append("Processor: " + " / ".join(cpus))
-    gpus = [d.get(pre + k) for k in ("gpu", "gpu2", "gpu3") if d.get(pre + k)]
-    if gpus:
-        g = "Graphics: " + " / ".join(gpus)
-        if d.get(pre + "vram"):
-            g += f" ({_bare_unit(d[pre + 'vram'])} VRAM)"
-        L.append(g)
-    if d.get(pre + "hd"):
-        L.append(f"Storage: {_bare_unit(d[pre + 'hd'])}")
-    if d.get(pre + "other"):
-        L.append(f"Additional Notes: {d[pre + 'other']}")
-    if d.get(pre + "dx"):
-        L.append(f"DirectX: Version {d[pre + 'dx']}")
-    return "\n".join(L)
-
-
-def parse_pcgw_wikitext(title, wt):
-    """بيرجع لعبة من wikitext صفحة PCGamingWiki أو None لو مفيش متطلبات."""
-    blocks = [_params(b) for b in _template_blocks(wt)]
-    blocks = [b for b in blocks if b.get("minram") or b.get("mincpu") or b.get("mingpu")]
-    if not blocks:
-        return None
-    d = next((b for b in blocks if "windows" in b.get("osfamily", "windows").lower()), blocks[0])
-    mn, rc = _pcgw_text(d, "min"), _pcgw_text(d, "rec")
-    return _assemble(title, mn, rc, "pcgw", online=bool(re.search(r"online|multiplayer", wt[:6000], re.I)))
-
-
-def fetch_pcgw(query):
+def fetch_gog(query):
+    """GOG (أفضل جهد: شكل الـ API ممكن يتغير)."""
     q = urllib.parse.quote(query)
-    res = _get(f"{PCGW_API}?action=query&list=search&srsearch={q}&srlimit=6&srnamespace=0&format=json")
-    titles = [h["title"] for h in (res.get("query", {}).get("search") or [])]
-    titles.sort(key=lambda t: -difflib.SequenceMatcher(None, query.lower(), t.lower()).ratio())
-    for title in titles[:3]:
-        if difflib.SequenceMatcher(None, query.lower(), title.lower()).ratio() < 0.4:
+    cat = _get(f"https://catalog.gog.com/v1/catalog?limit=5&query=like%3A{q}&productType=in%3Agame")
+    items = cat.get("products") or []
+    if not items:
+        raise LookupError("not found")
+    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), (i.get("title") or "").lower()).ratio())
+    det = _get(f"https://api.gog.com/v2/games/{best['id']}?locale=en-US")
+    texts = {}
+    for osr in (det.get("_embedded") or {}).get("supportedOperatingSystems") or []:
+        if "windows" not in json.dumps(osr.get("operatingSystem") or {}).lower():
             continue
-        page = _get(f"{PCGW_API}?action=parse&page={urllib.parse.quote(title)}&prop=wikitext&redirects=1&format=json")
-        wt = ((page.get("parse") or {}).get("wikitext") or {}).get("*", "")
-        g = parse_pcgw_wikitext((page.get("parse") or {}).get("title", title), wt)
-        if g:
-            return g
-    raise LookupError("not found")
+        for sr in osr.get("systemRequirements") or []:
+            lines = [f"{r.get('name', '')}: {r.get('description', '')}" for r in sr.get("requirements") or []]
+            texts[str(sr.get("type", "")).lower()] = "\n".join(lines)
+    mn = texts.get("minimum")
+    if not mn:
+        raise LookupError("no requirements")
+    return _build(best.get("title") or query, mn, texts.get("recommended"), "gog")
 
 
-# ---------- التجميع ----------
-def resolve_game(query):
-    """محلي ← كاش ← Steam ← PCGamingWiki. بيرجع (game, مصدر)."""
+def fetch_rawg(query, key):
+    """RAWG (بيحتاج مفتاح مجاني من rawg.io/apidocs)."""
+    q = urllib.parse.quote(query)
+    res = _get(f"https://api.rawg.io/api/games?key={key}&search={q}&page_size=5")
+    items = res.get("results") or []
+    if not items:
+        raise LookupError("not found")
+    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), i["name"].lower()).ratio())
+    det = _get(f"https://api.rawg.io/api/games/{best['id']}?key={key}")
+    for pl in det.get("platforms") or []:
+        if (pl.get("platform") or {}).get("slug") == "pc" and (pl.get("requirements") or {}).get("minimum"):
+            rq = pl["requirements"]
+            return _build(det.get("name", best["name"]), rq["minimum"], rq.get("recommended"), "rawg")
+    raise LookupError("no requirements")
+
+
+def resolve_game(query, rawg_key=""):
+    """محلي ← كاش ← Steam ← GOG ← RAWG. بيرجع (game, مصدر) أو يرمي LookupError فيها الأخطاء."""
     g = find_local(query)
     if g:
         return g, "local"
     g = cache_get(query)
     if g:
-        return g, "cache"
-    sources = (fetch_steam,) if _steam_appid(query) else (fetch_steam, fetch_pcgw)
-    net_err = None
-    for fn in sources:
+        return g, g.get("source", "cache")
+    srcs = [("steam", fetch_steam), ("gog", fetch_gog)]
+    if rawg_key:
+        srcs.append(("rawg", lambda q: fetch_rawg(q, rawg_key)))
+    errs = []
+    for name, fn in srcs:
         try:
             g = fn(query)
-        except LookupError:
-            continue
-        except OnlineError as e:
-            net_err = e
-            continue
-        cache_set(query, g)
-        return g, g["source"]
-    if net_err:
-        raise net_err
-    raise LookupError("not found")
+            cache_set(query, g)
+            return g, name
+        except (LookupError, OnlineError) as e:
+            errs.append(f"{name}: {e}")
+    raise LookupError(" | ".join(errs))
