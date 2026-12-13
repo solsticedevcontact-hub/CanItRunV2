@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from canitrun import games_db
 from canitrun.engine import evaluate
 from canitrun.gpu_db import gpu_score, is_integrated
-from canitrun.online import from_pasted, parse_requirements, split_blocks
+from canitrun.online import Ambiguous, _pick, from_pasted, parse_requirements, split_blocks
 
 
 def hw(**kw):
@@ -76,6 +76,17 @@ class T(unittest.TestCase):
         self.assertEqual(evaluate(hw(), g)["status"], "smooth")
         with self.assertRaises(LookupError):
             from_pasted("X", "hello world")
+
+    def test_no_wrong_game_matches(self):
+        self.assertIsNone(games_db.find_local("Minecraft Dungeons"))
+        self.assertIsNotNone(games_db.find_local("minecraft"))
+        t = ["Cyberpunk 2077", "Cyberpunk 2077 Soundtrack", "Cyberpunk 2077: Phantom Liberty"]
+        self.assertEqual(_pick("cyberpunk 2077", t), 0)
+        self.assertEqual(_pick("Cyberpunk 2077: Phantom Liberty", t), 2)
+        with self.assertRaises(LookupError):
+            _pick("Elden Ring", ["Rings of Power", "Ring Fit"])
+        with self.assertRaises(Ambiguous):
+            _pick("battlefield", ["Battlefield 1", "Battlefield V"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,8 @@ def api_check(b):
         raise ValueError("اكتب اسم اللعبة")
     try:
         game, src = online.resolve_game(q, get_setting("rawg_key", ""))
+    except online.Ambiguous as e:
+        return 409, {"error": "قصدك أنهي لعبة؟", "choices": e.choices}
     except LookupError as e:
         return 404, {"error": "مش لاقي متطلبات اللعبة دي في المصادر المتاحة", "detail": str(e), "paste": True}
     hardware.refresh_ram(ST["hw"])

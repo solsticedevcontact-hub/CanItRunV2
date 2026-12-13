@@ -81,7 +81,7 @@ function show(d){
   const r=d.result,g=d.game,rr=r.ratios.rec,out=$("#out");
   const note=g.estimated?h("div",{class:"fl warn",style:"margin-top:12px"},h("span",{},"⚠️ بعض المتطلبات اتقدّرت لإن المصدر مكتبهاش بالكامل، فالنتيجة تقريبية أكتر."))  :null;
   out.replaceChildren(h("div",{class:"box res",style:"--c:"+r.color},
-    h("div",{class:"meta row"},h("b",{},g.name),h("span",{class:"src"},"المصدر: "+(SRC[d.source]||d.source))),
+    h("div",{class:"meta row"},h("b",{},"اللعبة اللي اتفحصت: "+g.name),h("span",{class:"src"},"المصدر: "+(SRC[d.source]||d.source))),
     h("h2",{},r.title),r.fps?h("div",{class:"fps"},r.fps+" FPS"):null,h("p",{},r.message),
     h("div",{class:"sub"},h("b",{},"⚙️ أفضل إعدادات"),r.settings),h("div",{class:"sub"},h("b",{},"🔎 الخنقة"),r.bottleneck),
     r.flags.map(f=>h("div",{class:"fl"},h("b",{},f.emoji+" "+f.title),h("span",{},f.text))),note,
@@ -91,8 +91,13 @@ async function check(){
   const q=$("#q").value.trim();if(!q)return toast("اكتب اسم لعبة الأول");
   const b=$("#chk");b.disabled=true;b.textContent="بيدوّر…";
   try{const d=await api("check",{query:q});show(d);rec=[d.game.name,...rec.filter(x=>x!==d.game.name)].slice(0,6);chips();try{localStorage.setItem("cir_rec",JSON.stringify(rec))}catch(e){}drawHW(d.hw)}
-  catch(e){if(e.data&&e.data.paste)pasteBox(q,e.data.detail);else toast(e.message)}
+  catch(e){if(e.data&&e.data.choices)choiceBox(q,e.data.choices);else if(e.data&&e.data.paste)pasteBox(q,e.data.detail);else toast(e.message)}
   b.disabled=false;b.textContent="افحص"}
+function choiceBox(q,list){
+  $("#out").replaceChildren(h("div",{class:"box warn"},h("h3",{},"🤔 قصدك أنهي لعبة؟"),
+    h("p",{style:"color:var(--mu);margin:6px 0 12px"},"لقيت أكتر من نتيجة قريبة من \""+q+"\". اختار اللعبة الصح عشان ما أفحصش لعبة غلط:"),
+    h("div",{class:"chips"},list.map(n=>h("button",{class:"chip",style:"font-size:15px;padding:8px 16px",onclick:()=>{$("#q").value=n;check()}},n))),
+    h("div",{style:"margin-top:14px"},h("button",{onclick:()=>pasteBox(q,"")},"مفيش لعبتي هنا، هلصق المتطلبات"))))}
 function pasteBox(name,detail){
   const nm=h("input",{type:"text",value:name}),tx=h("textarea",{placeholder:"Minimum:\nProcessor: Intel Core i5-8400\nMemory: 8 GB RAM\nGraphics: NVIDIA GTX 1060\nStorage: 60 GB\n\nRecommended:\nProcessor: ...\nMemory: 16 GB RAM\nGraphics: ..."}),on=h("input",{type:"checkbox"});
   const go=h("button",{class:"pri",onclick:async()=>{try{const d=await api("paste",{name:nm.value,text:tx.value,online:on.checked});show(d)}catch(e){toast(e.message)}}},"افحص بالمتطلبات دي");

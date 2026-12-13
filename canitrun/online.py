@@ -113,6 +113,46 @@ def parse_requirements(raw, default):
     return out, {"size": size, "ssd": "ssd" in t.lower(), "dx": int(dx.group(1)) if dx else 11, "estimated": est}
 
 
+class Ambiguous(LookupError):
+    """أكتر من لعبة محتملة: لازم المستخدم يختار."""
+    def __init__(self, choices):
+        super().__init__("ambiguous")
+        self.choices = choices
+
+
+_BAD = re.compile(r"soundtrack|\bost\b|\bdlc\b|\bdemo\b|beta|playtest|dedicated server|\bsdk\b|\btools?\b|artbook|season pass|expansion pass|bundle|\bpack\b|upgrade|supporter", re.I)
+
+
+def _tok(s):
+    return re.findall(r"\w+", (s or "").lower())
+
+
+def _score(q, title):
+    a, b = " ".join(_tok(q)), " ".join(_tok(title))
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    ta, tb = set(a.split()), set(b.split())
+    r = difflib.SequenceMatcher(None, a, b).ratio()
+    if ta <= tb:
+        r = max(r, 0.4 + 0.5 * len(ta) / len(tb))
+    return r
+
+
+def _pick(query, titles):
+    """بيرجع index أنسب عنوان، أو يرمي LookupError (مش لاقي) / Ambiguous (اختار إنت)."""
+    allow_bad = bool(_BAD.search(query))
+    sc = sorted(((_score(query, t), i) for i, t in enumerate(titles) if allow_bad or not _BAD.search(t or "")), reverse=True)
+    if not sc or sc[0][0] < 0.62:
+        raise LookupError("not found")
+    best, second = sc[0], (sc[1][0] if len(sc) > 1 else 0)
+    sub = set(_tok(query)) <= set(_tok(titles[best[1]]))
+    if best[0] >= 0.99 or (best[0] >= 0.85 and second <= best[0] - 0.05) or (sub and second <= best[0] - 0.15):
+        return best[1]
+    raise Ambiguous([titles[i] for sc_, i in sc[:5] if sc_ >= 0.5])
+
+
 # ---------- البحث في Steam ----------
 def fetch_steam(query):
     q = urllib.parse.quote(query)
@@ -120,7 +160,8 @@ def fetch_steam(query):
     items = res.get("items") or []
     if not items:
         raise LookupError("not found")
-    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), i["name"].lower()).ratio())
+    items = [i for i in items if i.get("type", "app") == "app"] or items
+    best = items[_pick(query, [i["name"] for i in items])]
     det = _get(f"https://store.steampowered.com/api/appdetails?appids={best['id']}&l=english")
     data = (det.get(str(best["id"])) or {}).get("data") or {}
     req = data.get("pc_requirements")
@@ -138,7 +179,7 @@ def fetch_steam(query):
         "name": data.get("name", best["name"]), "min": mn, "rec": rc,
         "size": mi["size"] or ri["size"] or 30, "ssd": mi["ssd"] or ri["ssd"],
         "online": bool(re.search(r"online|mmo", cats, re.I)), "dx": max(mi["dx"], ri["dx"]),
-        "fps": 60, "source": "steam", "estimated": mi["estimated"] or ri["estimated"],
+        "fps": 60, "source": "steam", "v": 2, "estimated": mi["estimated"] or ri["estimated"],
     }
 
 
@@ -156,7 +197,7 @@ def _build(name, mn_txt, rc_txt, source, size=None, ssd=False, online=False):
         ri = {"size": None, "ssd": False, "dx": 11, "estimated": True}
     return {"name": name, "min": mn, "rec": rc, "size": size or mi["size"] or ri["size"] or 30,
             "ssd": ssd or mi["ssd"] or ri["ssd"], "online": online, "dx": max(mi["dx"], ri["dx"]), "fps": 60,
-            "source": source, "estimated": mi["estimated"] or ri["estimated"]}
+            "source": source, "v": 2, "estimated": mi["estimated"] or ri["estimated"]}
 
 
 def split_blocks(text):
@@ -180,7 +221,7 @@ def fetch_gog(query):
     items = cat.get("products") or []
     if not items:
         raise LookupError("not found")
-    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), (i.get("title") or "").lower()).ratio())
+    best = items[_pick(query, [i.get("title") or "" for i in items])]
     det = _get(f"https://api.gog.com/v2/games/{best['id']}?locale=en-US")
     texts = {}
     for osr in (det.get("_embedded") or {}).get("supportedOperatingSystems") or []:
@@ -202,7 +243,7 @@ def fetch_rawg(query, key):
     items = res.get("results") or []
     if not items:
         raise LookupError("not found")
-    best = max(items, key=lambda i: difflib.SequenceMatcher(None, query.lower(), i["name"].lower()).ratio())
+    best = items[_pick(query, [i["name"] for i in items])]
     det = _get(f"https://api.rawg.io/api/games/{best['id']}?key={key}")
     for pl in det.get("platforms") or []:
         if (pl.get("platform") or {}).get("slug") == "pc" and (pl.get("requirements") or {}).get("minimum"):
@@ -217,7 +258,7 @@ def resolve_game(query, rawg_key=""):
     if g:
         return g, "local"
     g = cache_get(query)
-    if g:
+    if g and g.get("v") == 2:  # كاش قديم (مطابقة غلط) بيتتجاهل
         return g, g.get("source", "cache")
     srcs = [("steam", fetch_steam), ("gog", fetch_gog)]
     if rawg_key:
@@ -228,6 +269,8 @@ def resolve_game(query, rawg_key=""):
             g = fn(query)
             cache_set(query, g)
             return g, name
+        except Ambiguous:
+            raise
         except (LookupError, OnlineError) as e:
             errs.append(f"{name}: {e}")
     raise LookupError(" | ".join(errs))

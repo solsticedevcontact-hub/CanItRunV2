@@ -78,7 +78,7 @@ def find_local(query):
     if q in table:
         return GAMES[table[q]]
     for n, orig in table.items():
-        if len(q) >= 4 and (q in n or n in q):
+        if len(q) >= 4 and q in n and len(q) / len(n) >= 0.6:
             return GAMES[orig]
-    close = difflib.get_close_matches(q, table, n=1, cutoff=0.82)
+    close = difflib.get_close_matches(q, table, n=1, cutoff=0.9)
     return GAMES[table[close[0]]] if close else None
